@@ -245,37 +245,75 @@
 
   <div id="board"></div>
 
-  <script>
+ <script>
     // --- SUPABASE CONFIG ---
     const SUPABASE_URL = 'YOUR_SUPABASE_URL';
     const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
     const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const board = document.getElementById('board');
-    let draggedColor = '#fef08a';
+    const pads = document.querySelectorAll('.dock-pad');
 
-    // Set up dragging colors
-    ['padYellow', 'padPink', 'padGreen'].forEach(id => {
-      const pad = document.getElementById(id);
-      pad.addEventListener('dragstart', (e) => {
-        draggedColor = pad.style.backgroundColor;
-        e.dataTransfer.setData('text/plain', draggedColor);
+    // 1. POINTER DRAG & CLICK HANDLING
+    let activeDrag = null;
+
+    pads.forEach(pad => {
+      // Disable default HTML5 drag to prevent conflicts
+      pad.removeAttribute('draggable');
+
+      pad.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const color = pad.style.backgroundColor;
+        
+        // Create a floating ghost note that follows cursor/finger
+        const ghost = document.createElement('div');
+        ghost.className = 'sticky-note';
+        ghost.style.backgroundColor = color;
+        ghost.style.position = 'fixed';
+        ghost.style.pointerEvents = 'none';
+        ghost.style.opacity = '0.85';
+        ghost.style.zIndex = '9999';
+        ghost.style.left = `${e.clientX - 85}px`;
+        ghost.style.top = `${e.clientY - 75}px`;
+        ghost.style.transform = 'scale(0.95) rotate(-2deg)';
+        document.body.appendChild(ghost);
+
+        let hasMoved = false;
+
+        const onPointerMove = (moveEvent) => {
+          hasMoved = true;
+          ghost.style.left = `${moveEvent.clientX - 85}px`;
+          ghost.style.top = `${moveEvent.clientY - 75}px`;
+        };
+
+        const onPointerUp = (upEvent) => {
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+          ghost.remove();
+
+          let targetX, targetY;
+
+          if (hasMoved) {
+            // Dropped via drag
+            targetX = Math.max(20, Math.min(window.innerWidth - 190, upEvent.clientX - 85));
+            targetY = Math.max(20, Math.min(window.innerHeight - 200, upEvent.clientY - 75));
+          } else {
+            // Clicked without dragging - place randomly in the center area
+            const jitterX = (Math.random() - 0.5) * 160;
+            const jitterY = (Math.random() - 0.5) * 120;
+            targetX = (window.innerWidth / 2 - 85) + jitterX;
+            targetY = (window.innerHeight / 2 - 75) + jitterY;
+          }
+
+          createDraftNote(targetX, targetY, color);
+        };
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
       });
     });
 
-    document.body.addEventListener('dragover', (e) => e.preventDefault());
-    document.body.addEventListener('drop', (e) => {
-      e.preventDefault();
-      const color = e.dataTransfer.getData('text/plain');
-      if (!color) return;
-
-      const x = Math.max(20, Math.min(window.innerWidth - 190, e.clientX - 85));
-      const y = Math.max(20, Math.min(window.innerHeight - 200, e.clientY - 75));
-
-      createDraftNote(x, y, color);
-    });
-
-    // Fetch and render existing notes
+    // 2. LOAD EXISTING NOTES FROM SUPABASE
     async function loadNotes() {
       const { data, error } = await client.from('notes').select('*');
       if (error) {
@@ -292,7 +330,6 @@
       el.style.left = `${note.x_pos}px`;
       el.style.top = `${note.y_pos}px`;
 
-      // Natural random tilt between -3 and +3 deg
       const rot = ((note.id * 17) % 6 - 3).toFixed(1);
       el.style.transform = `rotate(${rot}deg)`;
 
@@ -304,6 +341,7 @@
       board.appendChild(el);
     }
 
+    // 3. CREATE NEW DRAFT NOTE
     function createDraftNote(x, y, color) {
       const el = document.createElement('div');
       el.className = 'sticky-note';
@@ -312,7 +350,7 @@
       el.style.top = `${y}px`;
 
       const rot = (Math.random() * 6 - 3).toFixed(1);
-      el.style.transform = `rotate(${rot}deg) scale(1.05)`;
+      el.style.transform = `rotate(${rot}deg) scale(1.03)`;
 
       const textarea = document.createElement('textarea');
       textarea.placeholder = 'Type anything...';
@@ -324,7 +362,8 @@
       btn.className = 'post-btn';
       btn.innerText = 'Post Note';
 
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
         const text = textarea.value.trim();
         if (!text) return;
 
@@ -354,7 +393,9 @@
       el.appendChild(textarea);
       el.appendChild(actions);
       board.appendChild(el);
-      textarea.focus();
+      
+      // Auto-focus input
+      setTimeout(() => textarea.focus(), 50);
     }
 
     loadNotes();
