@@ -219,12 +219,184 @@ p {
   background: #0f172a;
 }
 
-.saved-text {
-  font-family: 'Caveat', cursive;
-  font-size: 1.35rem;
-  line-height: 1.25;
+/* Post-Note Success Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.modal-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-card {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 1);
+  padding: 32px 28px;
+  border-radius: 24px;
+  box-shadow: 0 20px 40px -10px rgba(30, 58, 138, 0.2);
+  width: 90%;
+  max-width: 420px;
+  text-align: center;
+  transform: scale(0.95) translateY(10px);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.modal-overlay.active .modal-card {
+  transform: scale(1) translateY(0);
+}
+
+.modal-icon {
+  font-size: 2.5rem;
+  margin-bottom: 12px;
+}
+
+.modal-card h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+
+.modal-card p {
+  color: #475569;
+  font-size: 0.95rem;
+  margin-bottom: 24px;
+  line-height: 1.4;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 20px;
+  border-radius: 14px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  text-decoration: none;
+}
+
+.modal-btn:hover {
+  transform: translateY(-2px);
+}
+
+.modal-btn-linkedin {
+  background: #0a66c2;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(10, 102, 194, 0.25);
+}
+
+.modal-btn-linkedin:hover {
+  background: #0958a8;
+}
+
+.modal-btn-email {
+  background: #f1f5f9;
   color: #1e293b;
-  white-space: pre-wrap;
-  word-break: break-word;
-  user-select: none;
+  border: 1px solid #cbd5e1;
+}
+
+.modal-btn-email:hover {
+  background: #e2e8f0;
+}
+
+.modal-btn-close {
+  background: transparent;
+  color: #64748b;
+  margin-top: 4px;
+  padding: 8px;
+  font-size: 0.85rem;
+}
+
+.modal-btn-close:hover {
+  color: #0f172a;
+  transform: none;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+/* Email Form Subview */
+.email-subview {
+  display: none;
+  text-align: left;
+  margin-top: 8px;
+}
+
+.email-subview.active {
+  display: block;
+}
+
+.email-subview label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+
+.email-input-wrap {
+  display: flex;
+  gap: 8px;
+}
+
+.email-subview input {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.95rem;
+  outline: none;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.email-subview input:focus {
+  border-color: var(--text-muted);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.email-submit-btn {
+  background: var(--text-main);
+  color: #ffffff;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  transition: background 0.15s ease;
+}
+
+.email-submit-btn:hover {
+  background: #172554;
+}
+
+.email-status {
+  font-size: 0.85rem;
+  margin-top: 8px;
+  text-align: center;
+  min-height: 20px;
 }

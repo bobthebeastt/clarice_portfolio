@@ -30,6 +30,37 @@
 
   <div id="board"></div>
 
+  <!-- Post-Note Success Modal -->
+  <div class="modal-overlay" id="successModal">
+    <div class="modal-card">
+      <div class="modal-icon">🎉</div>
+      <h3>Note posted successfully!</h3>
+      <p>Thanks for leaving your note on the wall. Want to connect or leave your email?</p>
+      
+      <div class="modal-actions" id="modalMainOptions">
+        <a href="https://www.linkedin.com/in/clarice-tan-907420314/" target="_blank" rel="noopener noreferrer" class="modal-btn modal-btn-linkedin" id="modalLinkedInBtn">
+          💼 Connect on LinkedIn
+        </a>
+        <button class="modal-btn modal-btn-email" id="modalOpenEmailBtn">
+          ✉️ Leave your email
+        </button>
+        <button class="modal-btn modal-btn-close" id="modalCloseBtn">
+          Maybe later
+        </button>
+      </div>
+
+      <div class="email-subview" id="emailSubview">
+        <label for="visitorEmailInput">Your email address:</label>
+        <div class="email-input-wrap">
+          <input type="email" id="visitorEmailInput" placeholder="name@example.com" />
+          <button class="email-submit-btn" id="visitorEmailSubmitBtn">Send</button>
+        </div>
+        <div class="email-status" id="emailStatusMsg"></div>
+        <button class="modal-btn modal-btn-close" id="emailBackBtn" style="margin-top: 12px; width: 100%;">← Back</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // --- SUPABASE CONFIG ---
     const SUPABASE_URL = 'https://qosnzkndbaiipghpicas.supabase.co';
@@ -239,6 +270,9 @@
           savedDiv.className = 'saved-text';
           savedDiv.innerText = text;
           el.appendChild(savedDiv);
+
+          // Show success modal
+          showSuccessModal();
         }
       });
 
@@ -249,6 +283,109 @@
       board.appendChild(el);
       textarea.focus();
     }
+
+    // Success Modal Logic
+    const successModal = document.getElementById('successModal');
+    const modalMainOptions = document.getElementById('modalMainOptions');
+    const emailSubview = document.getElementById('emailSubview');
+    const modalOpenEmailBtn = document.getElementById('modalOpenEmailBtn');
+    const modalCloseBtn = document.getElementById('modalCloseBtn');
+    const emailBackBtn = document.getElementById('emailBackBtn');
+    const modalLinkedInBtn = document.getElementById('modalLinkedInBtn');
+    const visitorEmailInput = document.getElementById('visitorEmailInput');
+    const visitorEmailSubmitBtn = document.getElementById('visitorEmailSubmitBtn');
+    const emailStatusMsg = document.getElementById('emailStatusMsg');
+
+    function showSuccessModal() {
+      modalMainOptions.style.display = 'flex';
+      emailSubview.classList.remove('active');
+      visitorEmailInput.value = '';
+      emailStatusMsg.innerText = '';
+      successModal.classList.add('active');
+    }
+
+    function hideSuccessModal() {
+      successModal.classList.remove('active');
+    }
+
+    modalOpenEmailBtn.addEventListener('click', () => {
+      modalMainOptions.style.display = 'none';
+      emailSubview.classList.add('active');
+      visitorEmailInput.focus();
+    });
+
+    emailBackBtn.addEventListener('click', () => {
+      emailSubview.classList.remove('active');
+      modalMainOptions.style.display = 'flex';
+      emailStatusMsg.innerText = '';
+    });
+
+    modalCloseBtn.addEventListener('click', hideSuccessModal);
+    successModal.addEventListener('click', (e) => {
+      if (e.target === successModal) hideSuccessModal();
+    });
+
+    modalLinkedInBtn.addEventListener('click', () => {
+      // Optional: hide modal when they click LinkedIn
+      hideSuccessModal();
+    });
+
+    async function sendEmailNotification(email) {
+      if (!email || !email.includes('@')) {
+        emailStatusMsg.style.color = '#ef4444';
+        emailStatusMsg.innerText = 'Please enter a valid email address.';
+        return;
+      }
+
+      visitorEmailSubmitBtn.disabled = true;
+      visitorEmailSubmitBtn.innerText = 'Sending...';
+      emailStatusMsg.innerText = '';
+
+      try {
+        const response = await fetch('https://formsubmit.co/ajax/ricetan.ct@gmail.com', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            email: email,
+            _subject: 'New Portfolio Visitor Email!',
+            message: `Hello Clarice,\n\nA new visitor left their email on your portfolio sticky note wall:\n${email}`
+          })
+        });
+
+        const result = await response.json();
+
+        if (response.ok && (result.success === "true" || result.success === true)) {
+          emailStatusMsg.style.color = '#10b981';
+          emailStatusMsg.innerText = 'Sent successfully! Thank you ✨';
+          visitorEmailInput.value = '';
+          setTimeout(() => {
+            hideSuccessModal();
+          }, 1500);
+        } else {
+          throw new Error(result.message || 'Submission failed');
+        }
+      } catch (err) {
+        console.error('Email send error:', err);
+        emailStatusMsg.style.color = '#ef4444';
+        emailStatusMsg.innerText = 'Could not send email. Please try again.';
+      } finally {
+        visitorEmailSubmitBtn.disabled = false;
+        visitorEmailSubmitBtn.innerText = 'Send';
+      }
+    }
+
+    visitorEmailSubmitBtn.addEventListener('click', () => {
+      sendEmailNotification(visitorEmailInput.value.trim());
+    });
+
+    visitorEmailInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        sendEmailNotification(visitorEmailInput.value.trim());
+      }
+    });
 
     loadNotes();
   </script>
