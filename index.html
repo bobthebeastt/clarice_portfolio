@@ -54,11 +54,105 @@
       const color = e.dataTransfer.getData('text/plain');
       if (!color) return;
 
-      const x = Math.max(20, Math.min(window.innerWidth - 190, e.clientX - 85));
-      const y = Math.max(20, Math.min(window.innerHeight - 200, e.clientY - 75));
+      const x = Math.round(Math.max(20, Math.min(window.innerWidth - 190, e.clientX - 85)));
+      const y = Math.round(Math.max(20, Math.min(window.innerHeight - 200, e.clientY - 75)));
 
       createDraftNote(x, y, color);
     });
+
+    function getNoteRotation(id) {
+      const numericId = Number(id);
+      if (!Number.isNaN(numericId)) {
+        return ((numericId * 17) % 6 - 3).toFixed(1);
+      }
+      const str = String(id || '');
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) % 1000;
+      }
+      return ((hash % 6) - 3).toFixed(1);
+    }
+
+    function clampPosition(x, y, el) {
+      const width = el.offsetWidth || 170;
+      const height = el.offsetHeight || 150;
+      const maxX = Math.max(20, window.innerWidth - width - 20);
+      const maxY = Math.max(20, window.innerHeight - height - 20);
+      return {
+        x: Math.round(Math.max(20, Math.min(maxX, x))),
+        y: Math.round(Math.max(20, Math.min(maxY, y)))
+      };
+    }
+
+    function makeNoteMovable(el) {
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('textarea, button')) return;
+
+        e.preventDefault();
+
+        const startClientX = e.clientX;
+        const startClientY = e.clientY;
+        const origLeft = parseFloat(el.style.left) || 0;
+        const origTop = parseFloat(el.style.top) || 0;
+        const rot = el.dataset.rot || '0';
+        let hasMoved = false;
+
+        const onPointerMove = (moveEvent) => {
+          const dx = moveEvent.clientX - startClientX;
+          const dy = moveEvent.clientY - startClientY;
+
+          if (!hasMoved && Math.hypot(dx, dy) < 3) return;
+
+          if (!hasMoved) {
+            hasMoved = true;
+            el.classList.add('dragging');
+            el.style.transform = `rotate(${rot}deg) scale(1.04)`;
+          }
+
+          const clamped = clampPosition(origLeft + dx, origTop + dy, el);
+          el.style.left = `${clamped.x}px`;
+          el.style.top = `${clamped.y}px`;
+        };
+
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('pointercancel', onPointerUp);
+        };
+
+        const onPointerUp = async () => {
+          cleanup();
+          if (!hasMoved) return;
+
+          el.classList.remove('dragging');
+          el.style.transform = `rotate(${rot}deg) scale(1)`;
+
+          const finalX = Math.round(parseFloat(el.style.left) || 0);
+          const finalY = Math.round(parseFloat(el.style.top) || 0);
+          const noteId = el.dataset.noteId;
+
+          if (noteId && (finalX !== Math.round(origLeft) || finalY !== Math.round(origTop))) {
+            const { data, error } = await client
+              .from('notes')
+              .update({ x_pos: finalX, y_pos: finalY })
+              .eq('id', noteId)
+              .select('id');
+
+            if (error || !data || data.length === 0) {
+              console.error('Move save error:', error || 'No rows updated (check RLS UPDATE policy)');
+              el.style.left = `${origLeft}px`;
+              el.style.top = `${origTop}px`;
+              alert('Could not save note position: ' + (error?.message || 'Check database UPDATE permissions.'));
+            }
+          }
+        };
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
+      });
+    }
 
     // Fetch and render existing notes
     async function loadNotes() {
@@ -72,13 +166,15 @@
 
     function renderSavedNote(note) {
       const el = document.createElement('div');
-      el.className = 'sticky-note';
+      el.className = 'sticky-note saved-note';
+      el.dataset.noteId = note.id;
       el.style.backgroundColor = note.color || '#fef08a';
       el.style.left = `${note.x_pos}px`;
       el.style.top = `${note.y_pos}px`;
 
       // Natural random tilt between -3 and +3 deg
-      const rot = ((note.id * 17) % 6 - 3).toFixed(1);
+      const rot = getNoteRotation(note.id);
+      el.dataset.rot = rot;
       el.style.transform = `rotate(${rot}deg)`;
 
       const text = document.createElement('div');
@@ -86,6 +182,7 @@
       text.innerText = note.text;
 
       el.appendChild(text);
+      makeNoteMovable(el);
       board.appendChild(el);
     }
 
@@ -97,6 +194,7 @@
       el.style.top = `${y}px`;
 
       const rot = (Math.random() * 6 - 3).toFixed(1);
+      el.dataset.rot = rot;
       el.style.transform = `rotate(${rot}deg) scale(1.05)`;
 
       const textarea = document.createElement('textarea');
@@ -116,9 +214,14 @@
         btn.innerText = 'Posting...';
         btn.disabled = true;
 
-        const { data, error } = await client.from('notes').insert([
-          { text: text, x_pos: x, y_pos: y, color: color }
-        ]);
+        const currentX = Math.round(parseFloat(el.style.left) || x);
+        const currentY = Math.round(parseFloat(el.style.top) || y);
+
+        const { data, error } = await client
+          .from('notes')
+          .insert([{ text: text, x_pos: currentX, y_pos: currentY, color: color }])
+          .select()
+          .single();
 
         if (error) {
           console.error('Save error:', error);
@@ -127,6 +230,10 @@
           btn.disabled = false;
         } else {
           el.innerHTML = '';
+          el.classList.add('saved-note');
+          if (data && data.id !== undefined) {
+            el.dataset.noteId = data.id;
+          }
           el.style.transform = `rotate(${rot}deg) scale(1)`;
           const savedDiv = document.createElement('div');
           savedDiv.className = 'saved-text';
@@ -138,6 +245,7 @@
       actions.appendChild(btn);
       el.appendChild(textarea);
       el.appendChild(actions);
+      makeNoteMovable(el);
       board.appendChild(el);
       textarea.focus();
     }
